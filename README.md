@@ -33,7 +33,7 @@ annotations = load_dataset("Tarun/AbsVis", "annotations", split="train")  # huma
 ## At a Glance
 
 - **675 images** from YFCC100M, 3 per noun, for **225 nouns** spanning the concreteness scale (75 abstract, 75 mid-range, 75 concrete)
-- **~14K concept–explanation pairs**: up to 15 per image from humans (220 Prolific participants), plus 3 per image each from **Qwen2-VL-7B-Instruct** and **LLaVA-NeXT** (`llava-v1.6-mistral-7b-hf`)
+- **~14K concept–explanation pairs**: up to 15 per image from humans (240 Prolific participants), plus 3 per image each from **Qwen2-VL-7B-Instruct** and **LLaVA-NeXT** (`llava-v1.6-mistral-7b-hf`)
 - Every concept comes with a free-text **explanation** of *why* the image evokes it
 
 **Main findings:** humans attribute more varied concepts than VLMs. Concepts attributed by *both* humans and VLMs are the most preferred, and explanations strengthen the perceived attributions.
@@ -127,28 +127,63 @@ Each row contains a single image ID.
 
 ### `annotations/` (human & model explanations)
 
-This repository also includes the `annotations/` folder with raw explanations collected from humans and two vision–language models (Qwen, LLaVA). 
+Concept-explanation pairs from humans and two vision-language models (Qwen2-VL-7B-Instruct, LLaVA-NeXT).
+Every row is one pair: a concept the annotator attributed to an image, plus their explanation of why the image conveys it.
 
-Provided annotation CSVs:
-- `annotations/annotations_human_raw.csv` — human explanations (one row per human explanation)
-- `annotations/annotations_qwen_raw.csv` — Qwen explanations (one row per model output)
-- `annotations/annotations_llava_raw.csv` — LLaVA explanations (one row per model output)
-- `annotations/annotations_all_raw.csv` — combined, with a `source` column
+| file | rows | content |
+|---|---|---|
+| `annotations/annotations_human_raw.csv` | 10,121 | human pairs (5 participants x 3 pairs per image) |
+| `annotations/annotations_human_annotators.csv` | 10,121 | the same human pairs, same row order, plus who wrote each pair |
+| `annotations/annotations_llava_raw.csv` | 2,025 | LLaVA pairs (3 per image) |
+| `annotations/annotations_qwen_raw.csv` | 2,025 | Qwen pairs (3 per image) |
+| `annotations/annotations_all_raw.csv` | 14,171 | all of the above in one file, with a `source` column |
 
-**Note on human explanation counts (quality control):**  
-During annotation quality control we intentionally retained only substantive human explanations. One word responses were excluded from the final CSV in order to keep the dataset focused on meaningful concept–explanation pairs. As a result, a small number of images have fewer than 15 human explanations: 
+**Columns**
 
-Distribution of human explanation counts per image:
-```
-10: 1
-13: 7
-14: 28
-15: 639
-```
+| column | files | meaning |
+|---|---|---|
+| `image_name` | all | image ID (YFCC100M hash); joins with `metadata/image_noun_mapping.csv` to get the target noun |
+| `source` | `annotations_all_raw.csv` | who produced the pair: `human`, `llava` or `qwen` |
+| `concept` | all | the attributed concept (lowercased) |
+| `explanation` | all | free-text explanation of how the image conveys the concept |
+| `annotator_id` | `annotations_human_annotators.csv` | anonymized participant ID (`P001`-`P240`). Each participant completed exactly one annotation form, so the same ID marks the same person across all images they annotated. IDs are randomly assigned and cannot be linked back to participants. |
+| `form_id` | `annotations_human_annotators.csv` | annotation form (`F01`-`F48`). A form is a set of up to 18 images; every image in a form was annotated by the same 5 participants. |
+| `pair_order` | `annotations_human_annotators.csv` | position (1, 2 or 3) of the pair among the three pairs that participant wrote for that image |
+
+**Example** (`annotations_human_annotators.csv`, image `0ab2de6e9d9a397b4c853f26672d11`, target noun *chess*):
+
+| image_name | concept | explanation | annotator_id | form_id | pair_order |
+|---|---|---|---|---|---|
+| 0ab2de6e9d9a397b4c853f26672d11 | game | the images display is a chess game | P003 | F26 | 1 |
+| 0ab2de6e9d9a397b4c853f26672d11 | king and queen | it shows that the players already have kings and queens ... | P003 | F26 | 2 |
+| 0ab2de6e9d9a397b4c853f26672d11 | domination | it shows that the white chess player is dominating the game. | P003 | F26 | 3 |
+| 0ab2de6e9d9a397b4c853f26672d11 | complexity | the image conveys a chess problem that is complex in nature ... | P025 | F26 | 1 |
+
+Rows with the same `annotator_id` and `image_name` are the three pairs one participant wrote for that image;
+the image has 15 such rows from 5 participants (all in form `F26`).
+
+**Note on human explanation counts:**  
+Each image was annotated by five participants with three concept–explanation pairs each (15 per image). One participant provided only two pairs for four images, so the human CSV contains 10,121 pairs.
+
+**Note on model outputs:** for 15 images (LLaVA) and 1 image (Qwen), the model returned concept names without explanations; these rows have an empty `explanation`.
+
+**Correction (2026-11):** An earlier version of the CSVs
+- omitted 43 valid human concept-explanation pairs due to a bug in concept-spelling normalization,
+- mis-parsed two human pairs and truncated three human explanations that contained a colon,
+- contained garbled characters (encoding errors) in 49 human fields,
+- stored the model concepts of the 16 images above as `concept1`/`concept2`/`concept3` with the concept in the explanation column,
+- had a stray trailing comma at the end of many model explanations.
 
 ---
 
 
+
+## Related work
+
+- Tarun Tater, Sabine Schulte im Walde, and Diego Frassinelli. 2024. [Unveiling the Mystery of Visual Attributes of Concrete and Abstract Concepts: Variability, Nearest Neighbors, and Challenging Categories](https://aclanthology.org/2024.emnlp-main.1203/). In *Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing*, pages 21581-21597, Miami, Florida, USA. Association for Computational Linguistics.
+- Tarun Tater, Sabine Schulte im Walde, and Diego Frassinelli. 2024. [Evaluating Semantic Relations in Predicting Textual Labels for Images of Abstract and Concrete Concepts](https://aclanthology.org/2024.cmcl-1.18/). In *Proceedings of the Workshop on Cognitive Modeling and Computational Linguistics*, pages 214-220, Bangkok, Thailand. Association for Computational Linguistics.
+
+---
 
 ## 📚 Citation
 
